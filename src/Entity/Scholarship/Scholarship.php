@@ -874,11 +874,16 @@ class Scholarship
 
     /**
      * Marks it as changed now, for a change Gedmo can't see (only its links changed). Gedmo
-     * still sets updatedBy on the flush, since updated is then a changed column.
+     * still sets updatedBy on the flush, since updated is then a changed column. Doctrine skips
+     * a date that is the same to the second, so one saved this second moves a second ahead.
      */
     public function touch(): self
     {
-        $this->updated = new \DateTime();
+        $now = new \DateTime();
+        if ($this->updated !== null && $this->updated->getTimestamp() >= $now->getTimestamp()) {
+            $now = (clone $this->updated)->modify('+1 second');
+        }
+        $this->updated = $now;
         return $this;
     }
 

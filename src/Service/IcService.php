@@ -326,6 +326,7 @@ class IcService
     {
         $this->em->wrapInTransaction(function () use ($advisor, $links): void {
             $changedScholarshipIds = [];
+            $linksChanged = false;
             foreach ($links as $linkTable => $recordIds) {
                 $current = $advisor->getId() === null ? [] : $this->advisors->findRecordIdsForAdvisor($linkTable, $advisor->getId());
                 $gained = array_diff($recordIds, $current);
@@ -334,12 +335,13 @@ class IcService
                     unset($links[$linkTable]);
                     continue;
                 }
-                if ($advisor->getId() !== null) {
-                    $advisor->touch();
-                }
+                $linksChanged = true;
                 if ($linkTable === IcAdvisorRepository::SCHOLARSHIP_LINK) {
                     $changedScholarshipIds = array_merge($gained, $lost);
                 }
+            }
+            if ($linksChanged && $advisor->getId() !== null) {
+                $advisor->touch();
             }
 
             $this->em->persist($advisor);
