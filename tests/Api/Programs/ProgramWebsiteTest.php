@@ -2,22 +2,27 @@
 
 namespace App\Tests\Api\Programs;
 
-use App\Entity\User;
+use App\Tests\Factory\UserFactory;
+use App\Tests\Support\ProgramFixtures;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Saving a program's website when program_websites holds a leftover row: one with the program's name but no
- * program_id, which the program form shows as the program's website. Test rows are ZZ-prefixed and temp users
- * zz_progsite_-prefixed; tearDown removes both.
+ * program_id, which the program form shows as the program's website. Test rows are ZZ-prefixed; each test is
+ * rolled back (dama/doctrine-test-bundle).
  */
 class ProgramWebsiteTest extends WebTestCase
 {
+    use ProgramFixtures {
+        programPayload as private fixturePayload;
+    }
+
     private const NAME_PREFIX = 'ZZ Program Website Test';
     private const NAME = self::NAME_PREFIX . ' Minor';
-    private const USERNAME_PREFIX = 'zz_progsite_';
     private const LEFTOVER_URL = '/zz/leftover/index.php';
     private const NEW_URL = '/zz/new/index.php';
 
@@ -70,9 +75,8 @@ class ProgramWebsiteTest extends WebTestCase
 
     /**
      * Before leftovers were handled, typing a new link added a second row beside the leftover.
-     *
-     * @dataProvider savedUrls
      */
+    #[DataProvider('savedUrls')]
     public function testSavingRemovesLeftoverBesideLinkedWebsite(string $url, ?string $expectedUrl): void
     {
         $client = $this->logIn();
@@ -85,7 +89,7 @@ class ProgramWebsiteTest extends WebTestCase
         $this->assertSame($expectedUrl === null ? [] : [[$id, $expectedUrl]], $this->websites());
     }
 
-    public function savedUrls(): array
+    public static function savedUrls(): array
     {
         return [
             'cleared' => ['', null],
@@ -109,37 +113,13 @@ class ProgramWebsiteTest extends WebTestCase
     private function logIn(): KernelBrowser
     {
         $client = static::createClient();
-        /** @var EntityManagerInterface $em */
-        $em = static::getContainer()->get('doctrine')->getManager();
 
-        $user = new User();
-        $user->setUsername(self::USERNAME_PREFIX . 'admin');
-        $user->setEmail(self::USERNAME_PREFIX . 'admin@test.local');
-        $user->setPassword('not-used-by-loginUser');
-        $user->setEnabled(1);
-        $user->setRoles(['ROLE_GLOBAL_ADMIN']);
-        $em->persist($user);
-        $em->flush();
-
-        return $client->loginUser($user);
+        return $client->loginUser(UserFactory::withRoles(['ROLE_GLOBAL_ADMIN']));
     }
 
     private function programPayload(): array
     {
-        $conn = $this->connection();
-
-        return [
-            'catalog' => 'undergraduate',
-            'program' => self::NAME,
-            'full_name' => self::NAME,
-            'degree_id' => (int) $conn->fetchOne('SELECT MIN(degree_id) FROM program_programs'),
-            'type_id' => (int) $conn->fetchOne('SELECT MIN(type_id) FROM program_programs'),
-            'is_active' => true,
-            'delivery_ids' => [(int) $conn->fetchOne('SELECT MIN(delivery_id) FROM program_delivery')],
-            'college_ids' => [],
-            'department_ids' => [],
-            'keyword_ids' => [],
-        ];
+        return ['program' => self::NAME, 'full_name' => self::NAME] + $this->fixturePayload($this->em());
     }
 
     /**
@@ -181,23 +161,11 @@ class ProgramWebsiteTest extends WebTestCase
 
     private function connection(): Connection
     {
-        return static::getContainer()->get('doctrine')->getManager()->getConnection();
+        return $this->em()->getConnection();
     }
 
-    protected function tearDown(): void
+    private function em(): EntityManagerInterface
     {
-        if (static::$booted) {
-            $conn = $this->connection();
-            $like = self::NAME_PREFIX . '%';
-
-            $conn->executeStatement('DELETE FROM program_websites WHERE program LIKE ?', [$like]);
-            $programs = 'SELECT id FROM program_programs WHERE program LIKE ?';
-            foreach (['program_delivery', 'program_college_link', 'program_inter_dept', 'program_keyword_links', 'program_websites'] as $table) {
-                $conn->executeStatement("DELETE FROM $table WHERE program_id IN ($programs)", [$like]);
-            }
-            $conn->executeStatement('DELETE FROM program_programs WHERE program LIKE ?', [$like]);
-            $conn->executeStatement('DELETE FROM `user` WHERE username LIKE ?', [self::USERNAME_PREFIX . '%']);
-        }
-        parent::tearDown();
+        return static::getContainer()->get(EntityManagerInterface::class);
     }
 }

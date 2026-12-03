@@ -13,7 +13,7 @@ class ProgramWebsites{
 	#[ORM\Column]
 	private int $id;
 
-	#[ORM\Column(length: 255, unique: true)]
+	#[ORM\Column(length: 255)]
 	private ?string $program = null;
 
 	#[ORM\ManyToOne(targetEntity: Programs::class)]
