@@ -488,8 +488,10 @@ class ProgramsService
 	 */
 	public function updateProgWebsite(Programs $program, $url = null): ?ProgramWebsites
 	{
-		// Case 1. If there is a program without a URL. See if there is a website record with that program id and remove the record
-		// Case 2. If there is a program with a URL. See if there is a website record with that program id. If there is, update the record. If there isn't, create a new record.
+		// Case 1. If there is a program without a URL. See if there is a website record for that program and remove the record
+		// Case 2. If there is a program with a URL. See if there is a website record for that program. If there is, update the record. If there isn't, create a new record.
+		// A website record is the program's if it has that program id. Leftover records (the program's name but no program id)
+		// also show up as the program's website, so one is reused if there is no record with the id, and the rest are removed.
 
 		// Strip out any host information from the URL
 		if ($url) {
@@ -506,7 +508,12 @@ class ProgramsService
 			}
 		}
 
-		$website = $this->getWebsiteByProgramId($program->getId());
+		$leftovers = $this->em->getRepository(ProgramWebsites::class)->getUnlinkedWebsitesByProg($program->getProgram());
+		$website = $this->getWebsiteByProgramId($program->getId()) ?? array_shift($leftovers);
+
+		foreach ($leftovers as $leftover) {
+			$this->em->remove($leftover);
+		}
 
 		if ($website && !$url) {
 			$this->em->remove($website);
