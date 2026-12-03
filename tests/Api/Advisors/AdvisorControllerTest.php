@@ -62,6 +62,14 @@ class AdvisorControllerTest extends WebTestCase
         $this->assertNotEmpty($created['created']);
         $id = $created['id'];
 
+        // SEARCH: a person is found by first name, last name, or both in either order
+        foreach (['Jane', self::NAME_PREFIX . ' Doe', 'Jane ' . self::NAME_PREFIX . ' Doe', self::NAME_PREFIX . ' Doe, Jane'] as $term) {
+            $client->request('GET', '/api/advisors?page=1&limit=200&searchterm=' . urlencode($term));
+            $this->assertResponseStatusCodeSame(200);
+            $found = json_decode($client->getResponse()->getContent(), true);
+            $this->assertContains($id, array_column($found['advisors'], 'id'), $term);
+        }
+
         // VALIDATION -> 422
         $invalid = [
             'unknown type' => ['type' => 'Robot', 'lastName' => 'Doe', 'firstName' => 'Jane'],
