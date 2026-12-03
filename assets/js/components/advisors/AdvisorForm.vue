@@ -389,7 +389,6 @@
 					>
 						{{ deleteErrorMessage }}
 					</div>
-
 					<!-- Action Buttons -->
 					<div v-if="isEditMode" aria-label="action buttons" class="mb-4">
 						<p v-if="formDirty" class="red">You have unsaved changes.</p>
