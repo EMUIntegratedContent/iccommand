@@ -46,36 +46,23 @@
 			<div class="card-body">
 				<div class="mb-3">
 					<label for="advisorSearch" class="form-label">Search Advisors</label>
-					<div class="position-relative">
-						<input
-							type="text"
-							class="form-control"
-							id="advisorSearch"
-							v-model="searchTerm"
-							placeholder="Search names, organizations or emails"
-							@keyup.enter="handleSearch"
-							style="padding-right: 40px"
-						/>
-						<button
-							type="button"
-							class="btn btn-link position-absolute"
-							style="right: 0; top: 0; height: 100%; border: none; padding: 0 12px"
-							@click="handleSearch"
-							:disabled="loadingAdvisors"
-						>
-							<i class="fa fa-search"></i>
-						</button>
-						<button
-							v-if="searchTerm"
-							type="button"
-							class="btn btn-link position-absolute"
-							style="right: 0; top: 0; height: 100%; border: none; margin: 0 40px"
-							@click="clearSearch"
-							:disabled="loadingAdvisors"
-						>
-							<i class="fa fa-remove"></i>
-						</button>
-					</div>
+					<!-- The server does the matching: "First Last" wouldn't match the "Last, First" label. -->
+					<VueMultiselect
+						:options="searchResults"
+						:multiple="false"
+						:clear-on-select="true"
+						:internal-search="false"
+						placeholder="Search advisors by first or last name (type at least 3 characters)"
+						label="display_name"
+						track-by="id"
+						id="advisorSearch"
+						class="form-control"
+						style="padding: 0"
+						name="advisorSearch"
+						@search-change="handleSearchInput"
+						@select="handleAdvisorSelected"
+					>
+					</VueMultiselect>
 				</div>
 				<div v-if="loadingAdvisors">
 					<p style="text-align: center">
@@ -136,6 +123,7 @@
 <script>
 import Heading from "../utils/Heading.vue"
 import ExternalPaginator from "../utils/ExternalPaginator.vue"
+import VueMultiselect from "vue-multiselect"
 import { SCHOLARSHIP_ADVISORS_ENABLED } from "@/utils/featureFlags"
 
 export default {
@@ -145,7 +133,8 @@ export default {
 
 	components: {
 		Heading,
-		ExternalPaginator
+		ExternalPaginator,
+		VueMultiselect
 	},
 
 	props: {
@@ -175,6 +164,12 @@ export default {
 			currentPage: 1,
 			itemsPerPage: 50,
 			loadingAdvisors: true,
+
+			/**
+			 * The advisors matching the search box.
+			 * @type {Array}
+			 */
+			searchResults: [],
 			searchTerm: "",
 			totalAdvisors: 0
 		}
@@ -207,14 +202,6 @@ export default {
 		},
 
 		/**
-		 * Clears the search box and reloads the full list.
-		 */
-		clearSearch: function () {
-			this.searchTerm = ""
-			this.handleSearch()
-		},
-
-		/**
 		 * Gets the current page of advisors with their usage counts.
 		 */
 		fetchAdvisors: function () {
@@ -226,9 +213,7 @@ export default {
 					"/api/advisors?page=" +
 						self.currentPage +
 						"&limit=" +
-						self.itemsPerPage +
-						"&searchterm=" +
-						encodeURIComponent(self.searchTerm)
+						self.itemsPerPage
 				)
 				.then(function (response) {
 					// Success.
@@ -258,6 +243,14 @@ export default {
 				})
 		},
 
+		/**
+		 * Opens the advisor picked from the search results.
+		 * @param {Object} advisor
+		 */
+		handleAdvisorSelected: function (advisor) {
+			window.location.href = this.advisorUrl(advisor)
+		},
+
 		handleItemsPerPageChanged: function (itemsPerPage) {
 			this.itemsPerPage = itemsPerPage
 			this.currentPage = 1
@@ -269,9 +262,41 @@ export default {
 			this.fetchAdvisors()
 		},
 
-		handleSearch: function () {
-			this.currentPage = 1
-			this.fetchAdvisors()
+		/**
+		 * Searches as the user types, starting at 3 characters.
+		 * @param {string} searchTerm
+		 */
+		handleSearchInput: function (searchTerm) {
+			this.searchTerm = searchTerm.trim()
+			if (this.searchTerm.length > 2) {
+				this.searchAdvisors()
+			} else {
+				this.searchResults = []
+			}
+		},
+
+		/**
+		 * Gets the advisors matching the search box.
+		 */
+		searchAdvisors: function () {
+			let self = this
+			let searchTerm = self.searchTerm
+
+			axios
+				.get(
+					"/api/advisors?page=1&limit=50&searchterm=" +
+						encodeURIComponent(searchTerm)
+				)
+				.then(function (response) {
+					// Success. Drop it if the user has typed something else since.
+					if (searchTerm === self.searchTerm) {
+						self.searchResults = response.data.advisors
+					}
+				})
+				.catch(function (error) {
+					// Failure.
+					console.log("Error searching advisors:", error)
+				})
 		}
 	}
 }

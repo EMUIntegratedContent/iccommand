@@ -36,6 +36,7 @@ class AdvisorController extends AbstractController
         'room' => 'setRoom',
         'area' => 'setArea',
         'url' => 'setUrl',
+        'appointmentUrl' => 'setAppointmentUrl',
         'foragerUrl' => 'setForagerUrl',
         'imageUrl' => 'setImageUrl',
     ];

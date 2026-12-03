@@ -81,7 +81,7 @@ class IcAdvisorRepository extends ServiceEntityRepository
      * What the public feeds publish about these advisors, keyed by advisor id.
      *
      * @param int[] $advisorIds
-     * @return array<int, array{name: string, email: ?string, phone: ?string, url: ?string, buildingName: ?string}>
+     * @return array<int, array{name: string, email: ?string, phone: ?string, url: ?string, appointmentUrl: ?string, room: ?string, area: ?string, buildingName: ?string}>
      */
     public function findPublicInfoById(array $advisorIds): array
     {

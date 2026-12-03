@@ -50,6 +50,23 @@ class ProgramWebsitesRepository extends ServiceEntityRepository{
 			->getOneOrNullResult();
 	}
 
+	/**
+	 * Leftover websites: rows with the program's name that aren't linked to any program by ID.
+	 * ProgramsRepository::getProgram() shows these as the program's website.
+	 * @return ProgramWebsites[]
+	 */
+	public function getUnlinkedWebsitesByProg(string $progName): array{
+		return $this->em->createQueryBuilder()
+			->from(ProgramWebsites::class, 'w')
+			->select('w')
+			->where('w.program = :progName')
+			->andWhere('w.programRef IS NULL')
+			->orderBy('w.id', 'ASC')
+			->setParameter('progName', $progName)
+			->getQuery()
+			->getResult();
+	}
+
 	public function paginatedWebsites(int $currentPage, int $pageSize): array{
 		$offset = ($currentPage - 1) * $pageSize;
 		// Do raw SQL because the JOIN on program_websites doesn't use FK relationship and thus confuses doctrine
