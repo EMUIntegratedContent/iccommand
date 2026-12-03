@@ -80,6 +80,15 @@ class IcAdvisor
     #[Groups("ic")]
     private ?string $url = null;
 
+    /**
+     * Where to book an appointment with the advisor.
+     */
+    #[ORM\Column(name: 'appointment_url', length: 1024, nullable: true)]
+    #[Assert\Url(message: 'Please enter a valid appointment URL.', requireTld: true)]
+    #[Assert\Length(max: 1024, maxMessage: 'Appointment URL must be 1024 characters or less.')]
+    #[Groups("ic")]
+    private ?string $appointmentUrl = null;
+
     #[ORM\Column(name: 'forager_url', length: 1024, nullable: true)]
     #[Assert\Url(message: 'Please enter a valid Forager URL.', requireTld: true)]
     #[Assert\Length(max: 1024, maxMessage: 'Forager URL must be 1024 characters or less.')]
@@ -263,6 +272,17 @@ class IcAdvisor
         return $this;
     }
 
+    public function getAppointmentUrl(): ?string
+    {
+        return $this->appointmentUrl;
+    }
+
+    public function setAppointmentUrl(?string $appointmentUrl): self
+    {
+        $this->appointmentUrl = $appointmentUrl;
+        return $this;
+    }
+
     public function getForagerUrl(): ?string
     {
         return $this->foragerUrl;
@@ -344,7 +364,7 @@ class IcAdvisor
      * legacy programs, audit fields, its id and its building's id) stays private, so a new field
      * is private until added here.
      *
-     * @return array{name: string, email: ?string, phone: ?string, url: ?string, room: ?string, area: ?string, buildingName: ?string}
+     * @return array{name: string, email: ?string, phone: ?string, url: ?string, appointmentUrl: ?string, room: ?string, area: ?string, buildingName: ?string}
      */
     public function toPublicArray(): array
     {
@@ -355,6 +375,7 @@ class IcAdvisor
             'email' => $this->email,
             'phone' => $this->phone,
             'url' => $this->url,
+            'appointmentUrl' => $this->appointmentUrl,
             'room' => $this->room,
             'area' => $this->area,
             'buildingName' => $this->building?->getName(),

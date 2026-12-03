@@ -12,8 +12,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Advisors set through each record's own API reach that record's public feed as the
- * icAdvisorsInfo list: name, email, phone, url, room, area and building name only, sorted by
- * name, [] for none. Test rows are ZZ-prefixed and temp users zz_ictest_-prefixed; tearDown removes both.
+ * icAdvisorsInfo list: name, email, phone, url, appointment URL, room, area and building name
+ * only, sorted by name, [] for none. Test rows are ZZ-prefixed and temp users zz_ictest_-prefixed; tearDown removes both.
  */
 class IcAdvisorFeedsTest extends WebTestCase
 {
@@ -29,6 +29,7 @@ class IcAdvisorFeedsTest extends WebTestCase
         'email' => 'zz.feed@emich.edu',
         'phone' => '734-487-1234',
         'url' => 'https://www.emich.edu/zz-feed',
+        'appointmentUrl' => 'https://www.emich.edu/zz-feed-appointment',
         'room' => 'ZZ 101',
         'area' => 'ZZ Feed Area',
         'buildingName' => self::NAME_PREFIX . ' Building',
@@ -40,6 +41,7 @@ class IcAdvisorFeedsTest extends WebTestCase
         'email' => null,
         'phone' => null,
         'url' => null,
+        'appointmentUrl' => null,
         'room' => null,
         'area' => null,
         'buildingName' => null,
@@ -272,6 +274,7 @@ class IcAdvisorFeedsTest extends WebTestCase
             'email' => self::EXPECTED_INFO['email'],
             'phone' => self::EXPECTED_INFO['phone'],
             'url' => self::EXPECTED_INFO['url'],
+            'appointmentUrl' => self::EXPECTED_INFO['appointmentUrl'],
             'room' => self::EXPECTED_INFO['room'],
             'area' => self::EXPECTED_INFO['area'],
         ]) + [

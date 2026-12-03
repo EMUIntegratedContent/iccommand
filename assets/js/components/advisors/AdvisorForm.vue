@@ -206,6 +206,26 @@
 									{{ errors.url }}
 								</div>
 							</div>
+							<div class="form-group">
+								<label>Schedule an Appointment URL</label>
+								<Field
+									name="appointmentUrl"
+									type="url"
+									class="form-control"
+									:class="{
+										'is-invalid': errors.appointmentUrl,
+										'form-control-plaintext': !isEditMode
+									}"
+									:readonly="!isEditMode"
+									v-model="record.appointment_url"
+									placeholder="https://www.emich.edu/..."
+									@update:modelValue="formDirty = true"
+								>
+								</Field>
+								<div class="invalid-feedback">
+									{{ errors.appointmentUrl }}
+								</div>
+							</div>
 							<h6 class="advisor-section-title">Campus Location</h6>
 							<div class="form-row">
 								<div class="form-group col-12 col-md-6">
@@ -590,6 +610,7 @@ export default {
 				building_id: null,
 				building_name: null,
 				url: "",
+				appointment_url: "",
 				forager_url: "",
 				image_url: "",
 				legacy_programs: "",
@@ -812,6 +833,10 @@ export default {
 					.nullable()
 					.url("Please enter a valid URL.")
 					.max(1024, "URL must be 1024 characters or less."),
+				appointmentUrl: Yup.string()
+					.nullable()
+					.url("Please enter a valid appointment URL.")
+					.max(1024, "Appointment URL must be 1024 characters or less."),
 				foragerUrl: Yup.string()
 					.nullable()
 					.url("Please enter a valid Forager URL.")
@@ -1057,6 +1082,7 @@ export default {
 					area: self.record.area,
 					buildingId: self.record.building_id,
 					url: self.record.url,
+					appointmentUrl: self.record.appointment_url,
 					foragerUrl: self.record.forager_url,
 					imageUrl: self.record.image_url,
 					programIds: self.record.programs.map((p) => p.id),

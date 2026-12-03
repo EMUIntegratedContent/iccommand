@@ -43,6 +43,7 @@ class AdvisorControllerTest extends WebTestCase
             'area' => 'Admissions',
             'buildingId' => $buildingId,
             'url' => 'https://www.emich.edu/jane',
+            'appointmentUrl' => 'https://www.emich.edu/jane/appointments',
             'foragerUrl' => 'https://www.emich.edu/forager',
             'imageUrl' => 'https://www.emich.edu/jane.jpg',
         ]);
@@ -50,6 +51,7 @@ class AdvisorControllerTest extends WebTestCase
         $created = json_decode($client->getResponse()->getContent(), true);
         $this->assertSame('Person', $created['type']);
         $this->assertSame(self::NAME_PREFIX . ' Doe, Jane', $created['displayName']);
+        $this->assertSame('https://www.emich.edu/jane/appointments', $created['appointmentUrl']);
         $this->assertSame('https://www.emich.edu/forager', $created['foragerUrl']);
         $this->assertSame($buildingId, $created['buildingId']);
         $this->assertSame(self::NAME_PREFIX . ' Building', $created['buildingName']);
@@ -70,6 +72,9 @@ class AdvisorControllerTest extends WebTestCase
             'bad email' => ['type' => 'Organization', 'organization' => 'ZZ', 'email' => 'nope'],
             'bad url' => ['type' => 'Organization', 'organization' => 'ZZ', 'url' => 'nope'],
             'script url' => ['type' => 'Organization', 'organization' => 'ZZ', 'url' => 'javascript:alert(1)'],
+            'bad appointment url' => ['type' => 'Organization', 'organization' => 'ZZ', 'appointmentUrl' => 'nope'],
+            'script appointment url' => ['type' => 'Organization', 'organization' => 'ZZ', 'appointmentUrl' => 'javascript:alert(1)'],
+            'long appointment url' => ['type' => 'Organization', 'organization' => 'ZZ', 'appointmentUrl' => 'https://www.emich.edu/' . str_repeat('a', 1024)],
             'bad forager url' => ['type' => 'Organization', 'organization' => 'ZZ', 'foragerUrl' => 'nope'],
             'bad image url' => ['type' => 'Organization', 'organization' => 'ZZ', 'imageUrl' => 'nope'],
             'unknown building' => ['type' => 'Organization', 'organization' => 'ZZ', 'buildingId' => 999999999],
@@ -112,6 +117,7 @@ class AdvisorControllerTest extends WebTestCase
         $this->assertResponseStatusCodeSame(200);
         $one = json_decode($client->getResponse()->getContent(), true);
         $this->assertSame('Organization', $one['type']);
+        $this->assertSame('https://www.emich.edu/jane/appointments', $one['appointment_url']);
         $this->assertSame('https://www.emich.edu/forager', $one['forager_url']);
         $this->assertSame(self::USERNAME_PREFIX . 'advisor_admin', $one['updated_by']);
         $this->assertSame($buildingId, $one['building_id']);
@@ -120,6 +126,11 @@ class AdvisorControllerTest extends WebTestCase
             $this->assertSame([], $one[$key]);
         }
         $this->assertArrayNotHasKey('buildings', $one);
+
+        // It's optional, so '' clears it.
+        $this->json($client, 'PUT', '/api/advisors/' . $id, ['appointmentUrl' => '']);
+        $this->assertResponseStatusCodeSame(200);
+        $this->assertNull(json_decode($client->getResponse()->getContent(), true)['appointmentUrl']);
 
         // A null buildingId clears the building.
         $this->json($client, 'PUT', '/api/advisors/' . $id, ['buildingId' => null]);
