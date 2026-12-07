@@ -125,7 +125,6 @@ class Scholarship
      * The URL with more information about this scholarship.
      */
     #[ORM\Column(name: 'schlrshp_url', type: 'string', length: 255, nullable: true)]
-    #[Assert\NotBlank(message: "You must provide an application link.")]
     #[Assert\Url(message: "Provide a valid URL.")]
     #[Assert\Length(max: 255)]
     #[Groups("scholarship")]

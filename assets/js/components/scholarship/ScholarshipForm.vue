@@ -96,7 +96,7 @@
 								</div>
 								<div class="col-md-6">
 									<div class="form-group">
-										<label>Application Link / URL <span class="red">*</span></label>
+										<label>Application Link / URL</label>
 										<Field
 											name="url"
 											type="url"
@@ -1089,11 +1089,11 @@ export default {
 				title: Yup.string()
 					.required("A title is required.")
 					.max(255, "Title must be 255 characters or less."),
-				url: Yup.string()
-					.required("An application link is required.")
-					.url("Please enter a valid URL.")
-					.max(255, "URL must be 255 characters or less.")
-					.nullable(true),
+				// url: Yup.string()
+				// 	.required("An application link is required.")
+				// 	.url("Please enter a valid URL.")
+				// 	.max(255, "URL must be 255 characters or less.")
+				// 	.nullable(true),
 				overview: Yup.string()
 					.test("rich-text-required", "An overview is required.", hasRichText),
 				contact: Yup.string()
