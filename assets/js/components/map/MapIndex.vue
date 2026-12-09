@@ -124,6 +124,7 @@
                                     <th scope="col">Device</th>
                                     <th scope="col">Type</th>
                                     <th scope="col">Building</th>
+                                    <th scope="col">Parking Lot</th>
                                     <th scope="col">Actions</th>
                                 </tr>
                                 </thead>
@@ -133,6 +134,10 @@
                                     <td>{{ item.type.name }}</td>
                                     <td>
                                         <span v-if="item.building"><a :href="'/map/item/' + item.building.id">{{ item.building.name }}</a></span>
+                                        <span v-else>None</span>
+                                    </td>
+                                    <td>
+                                        <span v-if="item.parkingLot"><a :href="'/map/item/' + item.parkingLot.id">{{ item.parkingLot.name }}</a></span>
                                         <span v-else>None</span>
                                     </td>
                                     <td><a :href="'/map/items/' + item.id" v-if="userCanEdit"><font-awesome-icon icon="fa-solid fa-pen-to-square" /></a>

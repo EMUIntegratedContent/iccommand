@@ -813,7 +813,7 @@
               <fieldset>
                 <legend>{{ capitalize(record.itemType) }} specific fields</legend>
                 <div v-if="userCanEdit && isEditMode" class="form-row">
-                  <div class="form-group col-md-8">
+                  <div class="form-group col-md-4">
                     <label for="building">Building (can be blank)</label>
                     <VueMultiselect
                         v-model="record.building"
@@ -831,6 +831,26 @@
                     </VueMultiselect>
                     <div class="invalid-feedback">
                       {{ errors.building }}
+                    </div>
+                  </div>
+                  <div class="form-group col-md-4">
+                    <label for="parkingLot">Parking lot (can be blank)</label>
+                    <VueMultiselect
+                        v-model="record.parkingLot"
+                        :options="parkingLots"
+                        :multiple="false"
+                        placeholder="Choose parking lot"
+                        label="name"
+                        track-by="id"
+                        class="form-control"
+                        style="padding:0"
+                        name="parkingLot"
+                        id="parkingLot"
+                        :class="{'is-invalid': errors.parkingLot }"
+                    >
+                    </VueMultiselect>
+                    <div class="invalid-feedback">
+                      {{ errors.parkingLot }}
                     </div>
                   </div>
                   <div class="form-group col-md-4">
@@ -862,7 +882,8 @@
                 </div>
                 <div v-else>
                   <p v-if="record.building">This device is in {{ record.building.name }}</p>
-                  <p v-else>This devices is located outside.</p>
+                  <p v-if="record.parkingLot">This device is in or near {{ record.parkingLot.name }}</p>
+                  <p v-if="!record.building && !record.parkingLot">This device is located outside.</p>
                   <p>Device type: {{ record.type.name }}</p>
                 </div>
               </fieldset>
@@ -1025,6 +1046,30 @@
                     </div>
                   </div>
                 </template>
+                <h5 class="mt-4">Emergency Devices <span class="badge badge-light">{{ record.emergencyDevices.length }}</span></h5>
+                <p class="text-muted">
+                  To link another emergency device to this lot, find that device and choose this lot in its
+                  "Parking lot" field.
+                </p>
+                <div v-if="record.emergencyDevices.length > 0" class="row mb-3">
+                  <div v-for="(emergency, index) in record.emergencyDevices"
+                       :key="emergency.id"
+                       class="col-xs-12 col-sm-6 col-md-4 pb-2">
+                    <div class="card">
+                      <div class="card-header">
+                        <a :href="'/map/items/' + emergency.id">{{ emergency.name }}</a>
+                        <button v-if="userCanEdit && isEditMode" type="button"
+                                title="Unlink this device from the lot (the device is not deleted)"
+                                @click="removeSubitemFromBuilding('emergency device', index)"
+                                class="close pull-right"><span aria-hidden="true">&times;</span></button>
+                      </div>
+                      <div class="card-body" v-if="emergency.type">
+                        {{ emergency.type.name }}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <p v-else>No emergency devices attributed to this parking lot.</p>
               </fieldset>
             </template>
             <div v-if="Object.keys(errors).length && isEditMode" class="alert alert-danger fade show"
@@ -1274,6 +1319,9 @@ export default {
     if (this.itemType == 'emergency device' || this.itemType == 'exhibit') {
       this.fetchBuildings()
     }
+    if (this.itemType == 'emergency device') {
+      this.fetchParkingLots()
+    }
     if (this.itemType == 'parking') {
       this.fetchParkingTypes()
     }
@@ -1344,6 +1392,7 @@ export default {
       isImageOrderUpdated: false,
       originalImageOrder: [], // when order of images is being re-arranged, put the initial images, in order, here
       parkingTypes: [], // for multiselect
+      parkingLots: [], // for multiselect (emergency device's parking lot)
       record: {
         id: '',
         address: '',
@@ -1366,6 +1415,7 @@ export default {
         latitudeIllustration: null,
         longitudeIllustration: null,
         name: '',
+        parkingLot: null,
         parkingTypes: [],
         services: [],
         serviceTypes: [],
@@ -1417,7 +1467,7 @@ export default {
           })
         }
       }
-      const emergencyDevices = this.record.emergencyDevices
+      const emergencyDevices = this.record.itemType == 'building' ? this.record.emergencyDevices : null
       if(emergencyDevices) {
         for(let i = 0; i < emergencyDevices.length; i++) {
           emergencyDevices.forEach(() => {
@@ -1682,6 +1732,28 @@ export default {
         if (error.request.status == 404) {
           self.is404 = true
           self.isDataLoaded = true
+        }
+      })
+    },
+    fetchParkingLots () {
+      let self = this
+      axios.get('/api/mapparkinglots/')
+      // success
+      .then(function (response) {
+        self.parkingLots = response.data
+      })
+      // fail
+      .catch(function (error) {
+        self.apiError.status = error.response.status
+        switch (error.response.status) {
+          case 403:
+            self.apiError.message = "You do not have sufficient privileges to retrieve parking lots."
+            break
+          case 404:
+            self.apiError.message = "Parking lots were not found."
+            break
+          default:
+            self.apiError.message = "An internal error occurred."
         }
       })
     },

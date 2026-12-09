@@ -28,6 +28,13 @@ class MapEmergency extends MapItem
 	#[ORM\JoinColumn(name: "building_id", referencedColumnName: "id", nullable: true, onDelete: "SET NULL")]
 	private $building;
 
+	/**
+	 * Many emergency devices can be in or next to one parking lot. Independent of the building link; either, both or neither may be set.
+	 */
+	#[ORM\ManyToOne(targetEntity: "MapParking", inversedBy: "emergencyDevices")]
+	#[ORM\JoinColumn(name: "parking_id", referencedColumnName: "id", nullable: true, onDelete: "SET NULL")]
+	private $parkingLot;
+
 	#[SerializedName("itemType")]
 	#[Groups("bldgs")]
 	public function getItemType(): string
@@ -66,5 +73,28 @@ class MapEmergency extends MapItem
 			return null;
 		}
 		return ['id' => $this->building->getId(), 'name' => $this->building->getName()];
+	}
+
+	public function getParkingLot(): ?MapParking
+	{
+		return $this->parkingLot;
+	}
+
+	public function setParkingLot(?MapParking $parkingLot): void
+	{
+		$this->parkingLot = $parkingLot;
+	}
+
+	/**
+	 * Return details about the associated parking lot (avoids a 'circular reference' error when trying to return the actual MapParking model)
+	 */
+	#[SerializedName("parkingLot")]
+	#[Groups("bldgs")]
+	public function getParkingLotFrontend(): ?array
+	{
+		if (!$this->parkingLot) {
+			return null;
+		}
+		return ['id' => $this->parkingLot->getId(), 'name' => $this->parkingLot->getName()];
 	}
 }

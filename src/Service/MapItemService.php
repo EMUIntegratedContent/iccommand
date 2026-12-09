@@ -66,6 +66,28 @@ class MapItemService
     }
 
     /**
+     * Unlink (but do NOT delete) any emergency devices that do not appear in the updated array.
+     * Devices can also belong to a building, or to nothing, so removing one from a parking lot must not delete it.
+     *
+     * @param iterable $currentCollection devices currently linked to the parking lot
+     * @param array $updatedArray
+     */
+    public function mapParkingDeviceUnlink(iterable $currentCollection, array $updatedArray): void
+    {
+        $updated_ids = array();
+        foreach ($updatedArray as $item) {
+            if (isset($item['id'])) {
+                $updated_ids[] = $item['id'];
+            }
+        }
+        foreach ($currentCollection as $device) {
+            if (!in_array($device->getId(), $updated_ids)) {
+                $device->setParkingLot(null);
+            }
+        }
+    }
+
+    /**
      * Compare and delete any building types not in the updated array. Add any building types not in the existing array.
      *
      * @param PersistentCollection $currentCollection
