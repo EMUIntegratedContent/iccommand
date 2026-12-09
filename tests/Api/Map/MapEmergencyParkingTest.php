@@ -44,6 +44,11 @@ class MapEmergencyParkingTest extends WebTestCase
         $this->assertSame($lotId, $feedDevice['parkingLot']['id']);
         $feedLot = current(array_filter($feed, fn (array $i) => $i['id'] === $lotId));
         $this->assertSame([$device['id']], array_column($feedLot['emergencyDevices'], 'id'));
+        // A device nested in its lot doesn't repeat the lot (or building) it hangs from, even though the
+        // device also appears on its own, earlier in the feed; the top-level entry keeps both links.
+        $this->assertArrayNotHasKey('parkingLot', $feedLot['emergencyDevices'][0]);
+        $this->assertArrayNotHasKey('building', $feedLot['emergencyDevices'][0]);
+        $this->assertArrayHasKey('building', $feedDevice);
 
         // UPDATE: clear the lot, the building stays.
         $this->json($client, 'PUT', '/api/mapitem', array_merge($device, ['parkingLot' => null]));
@@ -74,7 +79,7 @@ class MapEmergencyParkingTest extends WebTestCase
         ]);
         $lot = $this->getItem($client, $lotId);
         $this->assertCount(2, $lot['emergencyDevices']);
-        $this->assertSame($lotId, $lot['emergencyDevices'][0]['parkingLot']['id']);
+        $this->assertArrayNotHasKey('parkingLot', $lot['emergencyDevices'][0]);
         [$a, $b] = $lot['emergencyDevices'];
 
         // Give B a building too, then UPDATE the lot to drop B and rename A.

@@ -7,6 +7,7 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\Mapping\InverseJoinColumn;
 use Doctrine\ORM\Mapping\JoinColumn;
 use Doctrine\ORM\Mapping\JoinTable;
+use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -49,6 +50,9 @@ class MapParking extends MapItem
 	#[ORM\OneToMany(mappedBy: "parkingLot", targetEntity: "MapEmergency", cascade: ["persist"])]
 	#[SerializedName("emergencyDevices")]
 	#[Groups("bldgs")]
+	// The explicit cache_key is required: without it the serializer reuses the attribute list it cached for
+	// top-level devices (the feed lists every item) and ignored_attributes is silently skipped.
+	#[Context(normalizationContext: ["cache_key" => "parking_lot_devices", "ignored_attributes" => ["parkingLotFrontend", "buildingFrontend"]])]
 	private $emergencyDevices;
 
 	public function __construct()

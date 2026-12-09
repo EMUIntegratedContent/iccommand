@@ -20,8 +20,8 @@ over the other.
 ```
 
 `building` and `parkingLot` are each an `{id, name}` object or `null`. A parking lot lists its devices
-as `emergencyDevices` (the same shape a building uses); each device in that list carries its own
-`building` / `parkingLot`.
+as `emergencyDevices`. Devices nested there omit `building` and `parkingLot` (the lot is the parent);
+the same device's own top-level entry keeps both. (A building's nested devices still carry `building`.)
 
 ## Managing links
 
