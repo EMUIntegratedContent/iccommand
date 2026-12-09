@@ -8,9 +8,9 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Emergency devices can be linked to a parking lot as well as (or instead of) a building, either
- * directly on the device or nested in the parking lot's form. Test rows are ZZ-prefixed and the
- * temp user zz_mapparking_-prefixed; tearDown removes both.
+ * Emergency devices can be linked to a parking lot as well as (or instead of) a building. The link
+ * is made from the device; the parking lot form only lists its devices and can unlink them. Test
+ * rows are ZZ-prefixed and the temp user zz_mapparking_-prefixed; tearDown removes both.
  */
 class MapEmergencyParkingTest extends WebTestCase
 {
@@ -21,7 +21,7 @@ class MapEmergencyParkingTest extends WebTestCase
     {
         [$client, $em] = $this->boot();
         $typeId = $this->emergencyTypeId($em);
-        $lotId = $this->createLot($client, []);
+        $lotId = $this->createLot($client);
         $buildingId = $this->createBuilding($client, $em);
 
         // The lot is listed (id and name only) for the device form.
@@ -67,52 +67,46 @@ class MapEmergencyParkingTest extends WebTestCase
         $this->assertNull(json_decode($client->getResponse()->getContent(), true)['parkingLot']);
     }
 
-    public function testNestedDevicesOnParkingLot(): void
+    public function testUnlinkDevicesFromParkingLotForm(): void
     {
         [$client, $em] = $this->boot();
         $typeId = $this->emergencyTypeId($em);
-
-        // CREATE a lot with two nested devices.
-        $lotId = $this->createLot($client, [
-            ['name' => self::NAME_PREFIX . ' Phone A', 'type' => ['id' => $typeId]],
-            ['name' => self::NAME_PREFIX . ' Phone B', 'type' => ['id' => $typeId]],
-        ]);
-        $lot = $this->getItem($client, $lotId);
-        $this->assertCount(2, $lot['emergencyDevices']);
-        $this->assertArrayNotHasKey('parkingLot', $lot['emergencyDevices'][0]);
-        [$a, $b] = $lot['emergencyDevices'];
-
-        // Give B a building too, then UPDATE the lot to drop B and rename A.
+        $lotId = $this->createLot($client);
         $buildingId = $this->createBuilding($client, $em);
-        $this->json($client, 'PUT', '/api/mapitem', array_merge($this->getItem($client, $b['id']), ['building' => ['id' => $buildingId]]));
-        $this->assertResponseStatusCodeSame(201);
 
+        // Devices are linked from the device side (the lot form only lists and unlinks them).
+        $ids = [];
+        foreach (['A', 'B'] as $suffix) {
+            $this->json($client, 'POST', '/api/mapitems', $this->deviceBody($suffix, $typeId, ['parkingLot' => ['id' => $lotId], 'building' => ['id' => $buildingId]]));
+            $this->assertResponseStatusCodeSame(201);
+            $ids[$suffix] = json_decode($client->getResponse()->getContent(), true)['id'];
+        }
         $lot = $this->getItem($client, $lotId);
-        $a['name'] = self::NAME_PREFIX . ' Phone A renamed';
-        $lot['emergencyDevices'] = [$a];
+        $this->assertEqualsCanonicalizing(array_values($ids), array_column($lot['emergencyDevices'], 'id'));
+        $this->assertArrayNotHasKey('parkingLot', $lot['emergencyDevices'][0]);
+
+        // Saving the lot with B removed from its list unlinks B; it is NOT deleted and keeps its building.
+        $lot['emergencyDevices'] = array_values(array_filter($lot['emergencyDevices'], fn (array $d) => $d['id'] === $ids['A']));
         $this->json($client, 'PUT', '/api/mapitem', $lot);
         $this->assertResponseStatusCodeSame(201);
-
-        $lot = $this->getItem($client, $lotId);
-        $this->assertSame([$a['id']], array_column($lot['emergencyDevices'], 'id'));
-        $this->assertSame(self::NAME_PREFIX . ' Phone A renamed', $lot['emergencyDevices'][0]['name']);
-
-        // B was unlinked from the lot, NOT deleted, and keeps its building.
-        $b = $this->getItem($client, $b['id']);
+        $this->assertSame([$ids['A']], array_column($this->getItem($client, $lotId)['emergencyDevices'], 'id'));
+        $b = $this->getItem($client, $ids['B']);
         $this->assertNull($b['parkingLot']);
         $this->assertSame($buildingId, $b['building']['id']);
 
-        // Another lot can't take a device that belongs to this one.
-        $otherLotId = $this->createLot($client, [], ' Other Lot');
-        $other = $this->getItem($client, $otherLotId);
-        $other['emergencyDevices'] = [$lot['emergencyDevices'][0]];
-        $this->json($client, 'PUT', '/api/mapitem', $other);
-        $this->assertResponseStatusCodeSame(422);
+        // The lot form can't link a device: listing B again (or a brand-new one) changes nothing.
+        $lot = $this->getItem($client, $lotId);
+        $lot['emergencyDevices'][] = ['id' => $ids['B'], 'name' => 'x', 'type' => ['id' => $typeId]];
+        $lot['emergencyDevices'][] = ['name' => self::NAME_PREFIX . ' Sneaky', 'type' => ['id' => $typeId]];
+        $this->json($client, 'PUT', '/api/mapitem', $lot);
+        $this->assertResponseStatusCodeSame(201);
+        $this->assertSame([$ids['A']], array_column($this->getItem($client, $lotId)['emergencyDevices'], 'id'));
+        $this->assertNull($this->getItem($client, $ids['B'])['parkingLot']);
 
         // Deleting the lot leaves its devices in place.
         $client->request('DELETE', '/api/mapitems/' . $lotId);
         $this->assertResponseIsSuccessful();
-        $this->assertNull($this->getItem($client, $a['id'])['parkingLot']);
+        $this->assertNull($this->getItem($client, $ids['A'])['parkingLot']);
     }
 
     private function boot(): array
@@ -158,7 +152,7 @@ class MapEmergencyParkingTest extends WebTestCase
         ], $extra);
     }
 
-    private function createLot(KernelBrowser $client, array $devices, string $suffix = ' Lot'): int
+    private function createLot(KernelBrowser $client, string $suffix = ' Lot'): int
     {
         $this->json($client, 'POST', '/api/mapitems', array_merge($this->common(self::NAME_PREFIX . $suffix), [
             'itemType' => 'parking',
@@ -166,7 +160,6 @@ class MapEmergencyParkingTest extends WebTestCase
             'spaces' => 10,
             'hasHandicapSpaces' => false,
             'parkingTypes' => [],
-            'emergencyDevices' => $devices,
         ]));
         $this->assertSame(201, $client->getResponse()->getStatusCode(), substr($client->getResponse()->getContent(), 0, 500));
         return (int) json_decode($client->getResponse()->getContent(), true)['id'];

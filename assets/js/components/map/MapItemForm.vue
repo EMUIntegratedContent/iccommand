@@ -1047,93 +1047,29 @@
                   </div>
                 </template>
                 <h5 class="mt-4">Emergency Devices <span class="badge badge-light">{{ record.emergencyDevices.length }}</span></h5>
-                <div class="mb-3">
-        <template v-if="userCanEdit && isEditMode">
-          <div class="row">
-            <div v-for="(emergency, index) in record.emergencyDevices"
-                 class="col-xs-12 col-sm-6 col-md-4 pl-4 pb-2">
-              <div class="card">
-                <div class="card-header">
-                  {{ emergency.name }}
-                  <button type="button"
-                          @click="removeSubitemFromBuilding('emergency device', index)"
-                          class="close pull-right"><span
-                      aria-hidden="true">&times;</span></button>
-                </div>
-                <div class="card-body">
-                  <div class="form-group">
-                    <label :for="'emergencyLocation-' + index">Location
-                      *</label>
-                    <Field
-                        data-vv-as="location"
-                        :name="'emergency-location-' + index"
-                        :id="'emergencyLocation-' + index"
-                        v-model="emergency.name"
-                        type="text"
-                        class="form-control"
-                        :class="{'is-invalid': errors['emergency-location-' + index]}"
-                        placeholder="Location"
-                    >
-                    </Field>
-                    <div class="invalid-feedback">
-                      {{ errors['emergency-location-' + index] }}
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label :for="'emergencyType-' + index"
-                           class="sr-only">Type *</label>
-                    <Field
-                        :name="'emergency-type-' + index"
-                        v-slot="{ field }"
-                        v-model="record.emergencyDevices[index].type"
-                    >
-                      <VueMultiselect
-                          data-vv-as="device type"
-                          v-model="record.emergencyDevices[index].type"
-                          v-bind="field"
-                          :options="emergencyTypes"
-                          :multiple="false"
-                          placeholder="Choose type *"
-                          label="name"
-                          track-by="id"
-                          style="padding:0"
-                          :id="'emergencyType-' + index"
-                          :class="{'is-invalid': errors['emergency-type-' + index] }"
-                      >
-                      </VueMultiselect>
-                    </Field>
-                    <div class="invalid-feedback">
-                      {{ errors['emergency-type-' + index] }}
+                <p class="text-muted">
+                  To link another emergency device to this lot, find that device and choose this lot in its
+                  "Parking lot" field.
+                </p>
+                <div v-if="record.emergencyDevices.length > 0" class="row mb-3">
+                  <div v-for="(emergency, index) in record.emergencyDevices"
+                       :key="emergency.id"
+                       class="col-xs-12 col-sm-6 col-md-4 pb-2">
+                    <div class="card">
+                      <div class="card-header">
+                        <a :href="'/map/items/' + emergency.id">{{ emergency.name }}</a>
+                        <button v-if="userCanEdit && isEditMode" type="button"
+                                title="Unlink this device from the lot (the device is not deleted)"
+                                @click="removeSubitemFromBuilding('emergency device', index)"
+                                class="close pull-right"><span aria-hidden="true">&times;</span></button>
+                      </div>
+                      <div class="card-body" v-if="emergency.type">
+                        {{ emergency.type.name }}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div><!-- end foreach emergency device -->
-            <div class="col-xs-12 col-sm-6 col-md-4">
-              <div class="card mapitem-add-aux"
-                   @click="addRecordSubitem('emergency device')">
-                <div class="card-body">
-                  <i class="fa fa-plus fa-5x"></i><br/>
-                  Add emergency device
-                </div>
-              </div>
-            </div>
-          </div>
-        </template>
-        <template v-else>
-          <div v-if="record.emergencyDevices.length > 0">
-            <ul>
-              <li v-for="emergency in record.emergencyDevices">{{
-                  emergency.name
-                }} – {{ emergency.type.name }}
-              </li>
-            </ul>
-          </div>
-          <div v-else>
-            <p>No emergency devices attributed to this parking lot.</p>
-          </div>
-        </template>
-                </div>
+                <p v-else>No emergency devices attributed to this parking lot.</p>
               </fieldset>
             </template>
             <div v-if="Object.keys(errors).length && isEditMode" class="alert alert-danger fade show"
@@ -1374,7 +1310,7 @@ export default {
       this.fetchBuildingTypes()
       this.fetchServiceTypes()
     }
-    if (this.itemType == 'building' || this.itemType == 'emergency device' || this.itemType == 'parking') {
+    if (this.itemType == 'building' || this.itemType == 'emergency device') {
       this.fetchEmergencyTypes()
     }
     if (this.itemType == 'building' || this.itemType == 'exhibit') {
@@ -1531,7 +1467,7 @@ export default {
           })
         }
       }
-      const emergencyDevices = this.record.emergencyDevices
+      const emergencyDevices = this.record.itemType == 'building' ? this.record.emergencyDevices : null
       if(emergencyDevices) {
         for(let i = 0; i < emergencyDevices.length; i++) {
           emergencyDevices.forEach(() => {
