@@ -19,6 +19,16 @@ class MapParkingRepository extends ServiceEntityRepository
         parent::__construct($registry, MapParking::class);
     }
 
+    public function findAllParkingWithFields(array $fields)
+    {
+        return $this->createQueryBuilder('p')
+            ->select($fields)
+            ->orderBy('p.name', 'ASC')
+            ->getQuery()
+            ->getResult()
+        ;
+    }
+
     /*
     public function findBySomething($value)
     {

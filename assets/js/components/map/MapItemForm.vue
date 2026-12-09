@@ -813,7 +813,7 @@
               <fieldset>
                 <legend>{{ capitalize(record.itemType) }} specific fields</legend>
                 <div v-if="userCanEdit && isEditMode" class="form-row">
-                  <div class="form-group col-md-8">
+                  <div class="form-group col-md-4">
                     <label for="building">Building (can be blank)</label>
                     <VueMultiselect
                         v-model="record.building"
@@ -831,6 +831,26 @@
                     </VueMultiselect>
                     <div class="invalid-feedback">
                       {{ errors.building }}
+                    </div>
+                  </div>
+                  <div class="form-group col-md-4">
+                    <label for="parkingLot">Parking lot (can be blank)</label>
+                    <VueMultiselect
+                        v-model="record.parkingLot"
+                        :options="parkingLots"
+                        :multiple="false"
+                        placeholder="Choose parking lot"
+                        label="name"
+                        track-by="id"
+                        class="form-control"
+                        style="padding:0"
+                        name="parkingLot"
+                        id="parkingLot"
+                        :class="{'is-invalid': errors.parkingLot }"
+                    >
+                    </VueMultiselect>
+                    <div class="invalid-feedback">
+                      {{ errors.parkingLot }}
                     </div>
                   </div>
                   <div class="form-group col-md-4">
@@ -862,7 +882,8 @@
                 </div>
                 <div v-else>
                   <p v-if="record.building">This device is in {{ record.building.name }}</p>
-                  <p v-else>This devices is located outside.</p>
+                  <p v-if="record.parkingLot">This device is in or near {{ record.parkingLot.name }}</p>
+                  <p v-if="!record.building && !record.parkingLot">This device is located outside.</p>
                   <p>Device type: {{ record.type.name }}</p>
                 </div>
               </fieldset>
@@ -1025,6 +1046,94 @@
                     </div>
                   </div>
                 </template>
+                <h5 class="mt-4">Emergency Devices <span class="badge badge-light">{{ record.emergencyDevices.length }}</span></h5>
+                <div class="mb-3">
+        <template v-if="userCanEdit && isEditMode">
+          <div class="row">
+            <div v-for="(emergency, index) in record.emergencyDevices"
+                 class="col-xs-12 col-sm-6 col-md-4 pl-4 pb-2">
+              <div class="card">
+                <div class="card-header">
+                  {{ emergency.name }}
+                  <button type="button"
+                          @click="removeSubitemFromBuilding('emergency device', index)"
+                          class="close pull-right"><span
+                      aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="card-body">
+                  <div class="form-group">
+                    <label :for="'emergencyLocation-' + index">Location
+                      *</label>
+                    <Field
+                        data-vv-as="location"
+                        :name="'emergency-location-' + index"
+                        :id="'emergencyLocation-' + index"
+                        v-model="emergency.name"
+                        type="text"
+                        class="form-control"
+                        :class="{'is-invalid': errors['emergency-location-' + index]}"
+                        placeholder="Location"
+                    >
+                    </Field>
+                    <div class="invalid-feedback">
+                      {{ errors['emergency-location-' + index] }}
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label :for="'emergencyType-' + index"
+                           class="sr-only">Type *</label>
+                    <Field
+                        :name="'emergency-type-' + index"
+                        v-slot="{ field }"
+                        v-model="record.emergencyDevices[index].type"
+                    >
+                      <VueMultiselect
+                          data-vv-as="device type"
+                          v-model="record.emergencyDevices[index].type"
+                          v-bind="field"
+                          :options="emergencyTypes"
+                          :multiple="false"
+                          placeholder="Choose type *"
+                          label="name"
+                          track-by="id"
+                          style="padding:0"
+                          :id="'emergencyType-' + index"
+                          :class="{'is-invalid': errors['emergency-type-' + index] }"
+                      >
+                      </VueMultiselect>
+                    </Field>
+                    <div class="invalid-feedback">
+                      {{ errors['emergency-type-' + index] }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div><!-- end foreach emergency device -->
+            <div class="col-xs-12 col-sm-6 col-md-4">
+              <div class="card mapitem-add-aux"
+                   @click="addRecordSubitem('emergency device')">
+                <div class="card-body">
+                  <i class="fa fa-plus fa-5x"></i><br/>
+                  Add emergency device
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <div v-if="record.emergencyDevices.length > 0">
+            <ul>
+              <li v-for="emergency in record.emergencyDevices">{{
+                  emergency.name
+                }} – {{ emergency.type.name }}
+              </li>
+            </ul>
+          </div>
+          <div v-else>
+            <p>No emergency devices attributed to this parking lot.</p>
+          </div>
+        </template>
+                </div>
               </fieldset>
             </template>
             <div v-if="Object.keys(errors).length && isEditMode" class="alert alert-danger fade show"
@@ -1265,7 +1374,7 @@ export default {
       this.fetchBuildingTypes()
       this.fetchServiceTypes()
     }
-    if (this.itemType == 'building' || this.itemType == 'emergency device') {
+    if (this.itemType == 'building' || this.itemType == 'emergency device' || this.itemType == 'parking') {
       this.fetchEmergencyTypes()
     }
     if (this.itemType == 'building' || this.itemType == 'exhibit') {
@@ -1273,6 +1382,9 @@ export default {
     }
     if (this.itemType == 'emergency device' || this.itemType == 'exhibit') {
       this.fetchBuildings()
+    }
+    if (this.itemType == 'emergency device') {
+      this.fetchParkingLots()
     }
     if (this.itemType == 'parking') {
       this.fetchParkingTypes()
@@ -1344,6 +1456,7 @@ export default {
       isImageOrderUpdated: false,
       originalImageOrder: [], // when order of images is being re-arranged, put the initial images, in order, here
       parkingTypes: [], // for multiselect
+      parkingLots: [], // for multiselect (emergency device's parking lot)
       record: {
         id: '',
         address: '',
@@ -1366,6 +1479,7 @@ export default {
         latitudeIllustration: null,
         longitudeIllustration: null,
         name: '',
+        parkingLot: null,
         parkingTypes: [],
         services: [],
         serviceTypes: [],
@@ -1682,6 +1796,28 @@ export default {
         if (error.request.status == 404) {
           self.is404 = true
           self.isDataLoaded = true
+        }
+      })
+    },
+    fetchParkingLots () {
+      let self = this
+      axios.get('/api/mapparkinglots/')
+      // success
+      .then(function (response) {
+        self.parkingLots = response.data
+      })
+      // fail
+      .catch(function (error) {
+        self.apiError.status = error.response.status
+        switch (error.response.status) {
+          case 403:
+            self.apiError.message = "You do not have sufficient privileges to retrieve parking lots."
+            break
+          case 404:
+            self.apiError.message = "Parking lots were not found."
+            break
+          default:
+            self.apiError.message = "An internal error occurred."
         }
       })
     },

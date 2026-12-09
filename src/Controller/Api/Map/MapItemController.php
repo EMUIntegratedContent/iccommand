@@ -100,6 +100,19 @@ class MapItemController extends AbstractController
 	}
 
 	/**
+	 * Get parking lots (id and name only)
+	 */
+	#[Route('/mapparkinglots/', methods: ['GET'])]
+	#[IsGranted(new Expression('is_granted("ROLE_GLOBAL_ADMIN") or is_granted("ROLE_MAP_ADMIN") or is_granted("ROLE_MAP_VIEW")'))]
+	public function getMapparkinglotsAction(): Response
+	{
+		$lots = $this->doctrine->getRepository(MapParking::class)->findAllParkingWithFields(['p.id', 'p.name']);
+
+		$serialized = $this->serializer->serialize($lots, 'json');
+		return new Response($serialized, 200, ['Content-Type' => 'application/json']);
+	}
+
+	/**
 	 * Get building types
 	 */
 	#[Route('/mapbuildingtypes', methods: ['GET'])]
@@ -354,6 +367,14 @@ class MapItemController extends AbstractController
 					$type = $this->doctrine->getRepository(MapExhibitType::class)->find($type['id']);
 				}
 				$mapItem->setType($type);
+				if ($itemType == 'emergency device') {
+					// Parking lot in/near which the device is located (if any); independent of the building
+					[$parkingLot, $parkingError] = $this->resolveParkingLot($data['parkingLot'] ?? null);
+					if ($parkingError) {
+						return $parkingError;
+					}
+					$mapItem->setParkingLot($parkingLot);
+				}
 				break;
 			case "parking":
 				// Parking lot types
@@ -364,6 +385,11 @@ class MapItemController extends AbstractController
 						return new Response("The parking lot type was not found.", 404, ['Content-Type' => 'application/json']);
 					}
 					$mapItem->addParkingType($parkingType);
+				}
+				// Parking lot emergency devices
+				$deviceError = $this->syncParkingDevices($mapItem, $data['emergencyDevices'] ?? []);
+				if ($deviceError) {
+					return $deviceError;
 				}
 				break;
 			case "service":
@@ -597,6 +623,14 @@ class MapItemController extends AbstractController
 					$type = $this->doctrine->getRepository(MapExhibitType::class)->find($type['id']);
 				}
 				$mapItem->setType($type);
+				if ($itemType == 'emergency device') {
+					// Parking lot in/near which the device is located (if any); independent of the building
+					[$parkingLot, $parkingError] = $this->resolveParkingLot($data['parkingLot'] ?? null);
+					if ($parkingError) {
+						return $parkingError;
+					}
+					$mapItem->setParkingLot($parkingLot);
+				}
 				break;
 			case "parking":
 				$mapItem->setSpaces($data['spaces']);
@@ -604,6 +638,12 @@ class MapItemController extends AbstractController
 				$mapItem->setHasHandicapSpaces($data['hasHandicapSpaces']);
 				// Compare and delete any parking lot types not in the updated list
 				$this->service->mapParkingLotTypeCompare($mapItem->getParkingTypes(), $data['parkingTypes'], $mapItem);
+				// Unlink (don't delete) devices no longer listed, then add/update the listed ones
+				$this->service->mapParkingDeviceUnlink($mapItem->getEmergencyDevices(), $data['emergencyDevices'] ?? []);
+				$deviceError = $this->syncParkingDevices($mapItem, $data['emergencyDevices'] ?? []);
+				if ($deviceError) {
+					return $deviceError;
+				}
 				break;
 			case "service":
 				// Find the building in which this device/exhibit is located (if any)
@@ -677,5 +717,61 @@ class MapItemController extends AbstractController
 		$em->flush();
 
 		return new Response('Item has been deleted.', 204, array('Content-Type' => 'application/json'));
+	}
+
+	/**
+	 * Find the parking lot referenced by a request (`{id: ...}`), or null when none was given.
+	 *
+	 * @return array{0: ?MapParking, 1: ?Response} the lot and an error response (404 if the id is unknown)
+	 */
+	private function resolveParkingLot($ref): array
+	{
+		if (!is_array($ref) || !isset($ref['id'])) {
+			return [null, null];
+		}
+		$lot = $this->doctrine->getRepository(MapParking::class)->find($ref['id']);
+		if (!$lot) {
+			return [null, new Response("The parking lot was not found.", 404, ['Content-Type' => 'application/json'])];
+		}
+		return [$lot, null];
+	}
+
+	/**
+	 * Create or update the emergency devices listed on a parking lot and link them to it.
+	 * Persists only; the caller flushes. Returns an error response, or null on success.
+	 */
+	private function syncParkingDevices(MapParking $lot, array $devices): ?Response
+	{
+		$em = $this->doctrine->getManager();
+		foreach ($devices as $lotDevice) {
+			$emergencyType = $this->doctrine->getRepository(MapEmergencyType::class)->find($lotDevice['type']['id'] ?? 0);
+			if (!$emergencyType) {
+				return new Response("The emergency item type was not found.", 404, ['Content-Type' => 'application/json']);
+			}
+			if (isset($lotDevice['id'])) {
+				$device = $this->doctrine->getRepository(MapEmergency::class)->find($lotDevice['id']);
+				if (!$device) {
+					return new Response("The emergency device was not found.", 404, ['Content-Type' => 'application/json']);
+				}
+				// Don't let one lot take a device that belongs to another lot
+				if ($device->getParkingLot() && $device->getParkingLot()->getId() !== $lot->getId()) {
+					return new Response("That emergency device belongs to another parking lot.", 422, ['Content-Type' => 'application/json']);
+				}
+			} else {
+				$device = new MapEmergency();
+				$device->setAdmissionsTour(0);
+			}
+			$device->setParkingLot($lot);
+			$device->setName($lotDevice['name']);
+			$device->setType($emergencyType);
+
+			$deviceErrors = $this->service->validate($device);
+			if (count($deviceErrors) > 0) {
+				$serialized = $this->serializer->serialize($deviceErrors, 'json');
+				return new Response($serialized, 422, ['Content-Type' => 'application/json']);
+			}
+			$em->persist($device); // persist but don't save until the end
+		}
+		return null;
 	}
 }

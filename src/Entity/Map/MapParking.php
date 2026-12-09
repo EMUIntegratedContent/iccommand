@@ -43,9 +43,28 @@ class MapParking extends MapItem
 	#[Groups("bldgs")]
 	private $parkingTypes;
 
+	/**
+	 * One parking lot has (zero to) many emergency devices.
+	 */
+	#[ORM\OneToMany(mappedBy: "parkingLot", targetEntity: "MapEmergency", cascade: ["persist"])]
+	#[SerializedName("emergencyDevices")]
+	#[Groups("bldgs")]
+	private $emergencyDevices;
+
 	public function __construct()
 	{
 		$this->parkingTypes = new ArrayCollection();
+		$this->emergencyDevices = new ArrayCollection();
+	}
+
+	public function addEmergencyDevice(?MapEmergency $emergencyDevice = null)
+	{
+		$this->emergencyDevices[] = $emergencyDevice;
+	}
+
+	public function getEmergencyDevices()
+	{
+		return $this->emergencyDevices;
 	}
 
 	#[SerializedName("itemType")]
