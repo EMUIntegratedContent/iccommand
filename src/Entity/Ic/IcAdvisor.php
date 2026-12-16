@@ -369,6 +369,7 @@ class IcAdvisor
     public function toPublicArray(): array
     {
         return [
+						'type' => $this->type,
             'name' => $this->type === IcAdvisorType::PERSON
                 ? $this->firstName . ' ' . $this->lastName
                 : (string) $this->organization,
