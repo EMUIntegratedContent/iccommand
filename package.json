@@ -30,7 +30,7 @@
     "@fortawesome/free-solid-svg-icons": "^6.7.2",
     "@fortawesome/vue-fontawesome": "^3.0.8",
     "ajv": "^8.18.0",
-    "axios": "^1.15.0",
+    "axios": "^1.22.0",
     "babel-loader": "^10.1.1",
     "bootstrap": "^4.6.2",
     "ckeditor5": "^49.1.0",
